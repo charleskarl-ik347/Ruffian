@@ -1,0 +1,5 @@
+let x = 2.0; //in here it should automatically send to f64
+let y = 3.0; // same stuffs
+
+shout(x+y);
+// The expected result for this program is 5.0
