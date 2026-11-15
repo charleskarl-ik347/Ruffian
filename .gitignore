@@ -1,0 +1,31 @@
+
+# Rust/Cargo build artifacts
+/target/
+
+# Local environment files
+.env
+.env.*
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Temporary files
+*.tmp
+*.log
+
+# Python (future interoperability)
+__pycache__/
+*.pyc
+
+# Java (future interoperability)
+*.class
