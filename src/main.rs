@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 use std::env;
 use std::fs;
+mod lexer;
 type Variables = HashMap<String, f64>;
-// make the definitionsd for the errors
+// make the definitions for the errors
 struct RuffianError {
     line: usize,
     column: usize,
@@ -28,7 +29,7 @@ fn evaluate(expression: &str, variables: &Variables) -> Result<f64, String> {
         .copied()
         .ok_or_else(|| format!("Unknown expression: {expression}"))
 }
-
+//interpret the source code
 fn interpret(source: &str) -> Result<(), RuffianError> {
     let mut variables = Variables::new();
 
@@ -176,6 +177,21 @@ fn main() {
             return;
         }
     };
+    match lexer::tokenize(&source) {
+        Ok(tokens) => {
+            println!("--- Ruffian tokens ---");
+
+            for token in tokens {
+                println!("{token:?}");
+            }
+
+            println!("----------------------");
+        }
+        Err(message) => {
+            eprintln!("Lexer error: {message}");
+            std::process::exit(1);
+        }
+    }
     //if interpretation error
     if let Err(error) = interpret(&source) {
         report_error(
