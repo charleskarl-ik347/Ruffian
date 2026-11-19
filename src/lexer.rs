@@ -11,6 +11,8 @@ pub enum TokenKind {
     Semicolon,
     Shout,
     Minus,
+    Multiply,
+    Divide,
 }
 
 pub fn tokenize(source: &str) -> Result<Vec<TokenKind>, String> {
@@ -36,6 +38,16 @@ pub fn tokenize(source: &str) -> Result<Vec<TokenKind>, String> {
                 chars.next();
             }
 
+            '*' => {
+                tokens.push(TokenKind::Multiply);
+                chars.next();
+            }
+
+            '/' => {
+                tokens.push(TokenKind::Divide);
+                chars.next();
+            }
+
             '(' => {
                 tokens.push(TokenKind::LeftParen);
                 chars.next();
@@ -50,6 +62,7 @@ pub fn tokenize(source: &str) -> Result<Vec<TokenKind>, String> {
                 tokens.push(TokenKind::Semicolon);
                 chars.next();
             }
+
             // Read a numeric literal.
             c if c.is_ascii_digit() => {
                 let mut number = String::new();
