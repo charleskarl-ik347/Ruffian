@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 use std::env;
 use std::fs;
+mod ast;
 mod lexer;
+mod parser;
 type Variables = HashMap<String, f64>;
 // make the definitions for the errors
 struct RuffianError {
