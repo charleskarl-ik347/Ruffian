@@ -3,6 +3,7 @@ use std::env;
 use std::fs;
 mod ast;
 mod frontend;
+mod interpreter;
 mod lexer;
 mod parser;
 type Variables = HashMap<String, f64>;
@@ -168,23 +169,17 @@ fn run_file(filename: &str) -> Result<(), String> {
     let source = fs::read_to_string(filename)
         .map_err(|error| format!("Cannot read '{}': {}", filename, error))?;
 
-    // Validate source code using the new frontend.
-    frontend::parse(&source)?;
+    // Frontend
+    let program = frontend::parse(&source)?;
 
-    // Execute using the legacy interpreter.
-    if let Err(error) = interpret(&source) {
-        report_error(
-            filename,
-            error.line,
-            error.column,
-            error.code,
-            &error.message,
-            &error.source_line,
-            error.span_length,
-            error.hint,
-        );
+    // Interpreter
+    let mut interpreter = interpreter::Interpreter::new();
 
-        std::process::exit(1);
+    let outputs = interpreter.execute(&program)?;
+
+    // Display results
+    for value in outputs {
+        println!("{value}");
     }
 
     Ok(())
@@ -275,45 +270,41 @@ fn main() {
     }
 }
 
-#[cfg(test)]
+#[cfg(test)] // new batch of tests
 mod tests {
     use super::*;
 
     #[test]
     fn test_addition() {
-        let variables = Variables::new();
+        let program = frontend::parse("shout(2.0 + 3.0);").unwrap();
 
-        let result = evaluate("2.0 + 3.0", &variables);
+        let mut interpreter = interpreter::Interpreter::new();
 
-        assert_eq!(result.unwrap(), 5.0);
+        assert_eq!(interpreter.execute(&program).unwrap(), vec![5.0]);
     }
 
     #[test]
     fn test_variable_lookup() {
-        let mut variables = Variables::new();
-        variables.insert("x".to_string(), 42.0);
+        let program = frontend::parse("let x = 42.0; shout(x);").unwrap();
 
-        let result = evaluate("x", &variables);
+        let mut interpreter = interpreter::Interpreter::new();
 
-        assert_eq!(result.unwrap(), 42.0);
+        interpreter.execute(&program).unwrap();
+
+        assert_eq!(interpreter.get_variable("x"), Some(42.0));
     }
 
     #[test]
     fn test_undefined_variable() {
-        let variables = Variables::new();
+        let program = frontend::parse("shout(unknown);").unwrap();
 
-        let result = evaluate("unknown", &variables);
+        let mut interpreter = interpreter::Interpreter::new();
 
-        assert!(result.is_err());
+        assert!(interpreter.execute(&program).is_err());
     }
 
     #[test]
     fn test_missing_semicolon() {
-        let result = interpret("let x = 2.0");
-
-        match result {
-            Err(error) => assert_eq!(error.code, "R0101"),
-            Ok(()) => panic!("Expected a missing-semicolon error"),
-        }
+        assert!(frontend::parse("let x = 2.0").is_err());
     }
 }

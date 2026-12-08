@@ -5,6 +5,7 @@ pub enum BinaryOp {
     Subtract,
     Multiply,
     Divide,
+    Modulo,
 }
 
 #[derive(Debug, Clone, PartialEq)]

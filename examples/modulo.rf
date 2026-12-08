@@ -1,0 +1,7 @@
+// Periodic angular wrapping
+let angle = 390;
+let revolution = 360;
+
+let wrapped = angle % revolution;
+
+shout(wrapped);

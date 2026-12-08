@@ -92,19 +92,16 @@ impl Parser {
             _ => self.parse_primary(),
         }
     }
-    // Parse multiplication and division
+    // Parse multiplication and division, and modulo
     fn parse_term(&mut self) -> Result<Expr, String> {
         let mut left = self.parse_unary()?;
 
-        loop {
-            let op = match self.peek() {
-                Some(token) => match token.kind {
-                    TokenKind::Multiply => BinaryOp::Multiply,
-                    TokenKind::Divide => BinaryOp::Divide,
-                    _ => break,
-                },
-
-                None => break,
+        while let Some(token) = self.peek() {
+            let op = match token.kind {
+                TokenKind::Multiply => BinaryOp::Multiply,
+                TokenKind::Divide => BinaryOp::Divide,
+                TokenKind::Modulo => BinaryOp::Modulo,
+                _ => break,
             };
 
             self.advance();
@@ -124,15 +121,11 @@ impl Parser {
     fn parse_expression(&mut self) -> Result<Expr, String> {
         let mut left = self.parse_term()?;
 
-        loop {
-            let op = match self.peek() {
-                Some(token) => match token.kind {
-                    TokenKind::Plus => BinaryOp::Add,
-                    TokenKind::Minus => BinaryOp::Subtract,
-                    _ => break,
-                },
-
-                None => break,
+        while let Some(token) = self.peek() {
+            let op = match token.kind {
+                TokenKind::Plus => BinaryOp::Add,
+                TokenKind::Minus => BinaryOp::Subtract,
+                _ => break,
             };
 
             self.advance();
@@ -145,7 +138,6 @@ impl Parser {
                 right: Box::new(right),
             };
         }
-
         Ok(left)
     }
     // Parse variable declarations
@@ -774,5 +766,13 @@ mod tests {
         let error = parser.parse_program().unwrap_err();
 
         assert!(error.contains("Semicolon"), "{}", error);
+    }
+    // PAR-051
+    #[test]
+    fn test_modulo() {
+        assert_eq!(
+            parse_expr("10 % 3"),
+            binary(Expr::Number(10.0), BinaryOp::Modulo, Expr::Number(3.0))
+        );
     }
 }

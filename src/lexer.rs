@@ -12,6 +12,7 @@ pub enum TokenKind {
     Minus,
     Multiply,
     Divide,
+    Modulo,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -45,7 +46,7 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>, String> {
         let start_column = column;
 
         let kind = match ch {
-            '=' | '+' | '-' | '*' | '/' | '(' | ')' | ';' => {
+            '=' | '+' | '-' | '*' | '/' | '%' | '(' | ')' | ';' => {
                 chars.next();
                 column += 1;
 
@@ -72,6 +73,7 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>, String> {
                     '(' => TokenKind::LeftParen,
                     ')' => TokenKind::RightParen,
                     ';' => TokenKind::Semicolon,
+                    '%' => TokenKind::Modulo,
                     _ => unreachable!(),
                 }
             }
