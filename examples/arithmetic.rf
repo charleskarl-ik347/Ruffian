@@ -1,0 +1,9 @@
+let a = 2 + 3 * 4;
+let b = (2 + 3) * 4;
+let c = -10 + 5;
+let d = 12 / 3 / 2;
+
+shout(a);
+shout(b);
+shout(c);
+shout(d);

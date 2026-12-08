@@ -26,7 +26,6 @@ pub enum Expr {
 //set statement enums
 pub enum Statement {
     Let { name: String, value: Expr },
-
     Shout(Expr),
 }
 

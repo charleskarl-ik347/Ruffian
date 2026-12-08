@@ -1,0 +1,6 @@
+//Classical Mechanics
+
+let mass = 2.0;
+let velocity = 3.0;
+let energy = 0.5 * mass * velocity * velocity;
+shout(energy);

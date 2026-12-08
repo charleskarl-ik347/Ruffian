@@ -55,7 +55,7 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>, String> {
                     '-' => TokenKind::Minus,
                     '*' => TokenKind::Multiply,
                     '/' => {
-                        if (chars.peek() == Some(&'/')) {
+                        if chars.peek() == Some(&'/') {
                             // Skip the rest of the line as a comment
                             while let Some(&c) = chars.peek() {
                                 if c == '\n' {

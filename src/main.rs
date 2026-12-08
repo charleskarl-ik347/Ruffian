@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::env;
 use std::fs;
 mod ast;
+mod frontend;
 mod lexer;
 mod parser;
 type Variables = HashMap<String, f64>;
@@ -162,39 +163,15 @@ fn report_error(
     eprintln!("    |");
     eprintln!("    = hint: {hint}");
 }
+//put the read file out of the main function
+fn run_file(filename: &str) -> Result<(), String> {
+    let source = fs::read_to_string(filename)
+        .map_err(|error| format!("Cannot read '{}': {}", filename, error))?;
 
-fn main() {
-    //collect the arguments from the command line
-    let args: Vec<String> = env::args().collect();
-    if args.len() != 2 {
-        eprintln!("Usage: ruffian <filename.rf>");
-        return;
-    }
-    let filename = &args[1];
-    //finding the file name
-    let source = match fs::read_to_string(filename) {
-        Ok(content) => content,
-        Err(error) => {
-            eprintln!("File error: {error}");
-            return;
-        }
-    };
-    match lexer::tokenize(&source) {
-        Ok(tokens) => {
-            println!("--- Ruffian tokens ---");
+    // Validate source code using the new frontend.
+    frontend::parse(&source)?;
 
-            for token in tokens {
-                println!("{token:?}");
-            }
-
-            println!("----------------------");
-        }
-        Err(message) => {
-            eprintln!("Lexer error: {message}");
-            std::process::exit(1);
-        }
-    }
-    //if interpretation error
+    // Execute using the legacy interpreter.
     if let Err(error) = interpret(&source) {
         report_error(
             filename,
@@ -207,6 +184,93 @@ fn main() {
             error.hint,
         );
 
+        std::process::exit(1);
+    }
+
+    Ok(())
+}
+
+fn inspect_ast(path: &str) -> Result<(), String> {
+    let source = std::fs::read_to_string(path)
+        .map_err(|error| format!("RuffianError: Cannot read '{}': {}", path, error))?;
+
+    let program = frontend::parse(&source)?;
+
+    println!("{:#?}", program);
+
+    Ok(())
+}
+//break into tokens
+fn inspect_tokens(path: &str) -> Result<(), String> {
+    // read the strings
+    let source = fs::read_to_string(path)
+        .map_err(|error| format!("RuffianError: Cannot read '{}': {}", path, error))?;
+
+    let tokens = lexer::tokenize(&source)?;
+
+    println!("--- Ruffian tokens ---");
+
+    for token in tokens {
+        println!("{token:?}");
+    }
+
+    println!("----------------------");
+
+    Ok(())
+}
+
+//for the command line
+fn print_usage() {
+    println!("Ruffian Programming Language v0.0.4");
+    println!();
+    println!("USAGE:");
+    println!("    ruffian <filename.rf>");
+    println!("    ruffian --ast <filename.rf>");
+    println!("    ruffian --tokens <filename.rf>");
+    println!("    ruffian --version");
+    println!("    ruffian --help");
+}
+fn main() {
+    //collect the arguments from the command line
+    let args: Vec<String> = env::args().collect();
+
+    let result = match args.as_slice() {
+        // No arguments
+        [_] => {
+            print_usage();
+            Ok(())
+        }
+
+        // Help
+        [_, flag] if flag == "--help" || flag == "-h" => {
+            print_usage();
+            Ok(())
+        }
+
+        // Version
+        [_, flag] if flag == "--version" || flag == "-V" => {
+            println!("Ruffian v0.0.4");
+            Ok(())
+        }
+
+        // Inspect AST
+        [_, flag, path] if flag == "--ast" => inspect_ast(path),
+
+        // Inspect tokens
+        [_, flag, path] if flag == "--tokens" => inspect_tokens(path),
+
+        // Execute source file
+        [_, path] if !path.starts_with('-') => run_file(path),
+
+        // Invalid arguments
+        _ => {
+            print_usage();
+            Err("Invalid command-line arguments".to_string())
+        }
+    };
+
+    if let Err(error) = result {
+        eprintln!("{error}");
         std::process::exit(1);
     }
 }
