@@ -1,11 +1,13 @@
 use std::collections::HashMap;
 use std::env;
 use std::fs;
+use semantic::SemanticAnalyzer;
 mod ast;
 mod frontend;
 mod interpreter;
 mod lexer;
 mod parser;
+mod semantic;
 type Variables = HashMap<String, f64>;
 // make the definitions for the errors
 struct RuffianError {
@@ -172,9 +174,12 @@ fn run_file(filename: &str) -> Result<(), String> {
     // Frontend
     let program = frontend::parse(&source)?;
 
+    // Semantic analysis 
+    let mut analyzer = SemanticAnalyzer::new();
+    analyzer.analyze(&program)?;
+
     // Interpreter
     let mut interpreter = interpreter::Interpreter::new();
-
     let outputs = interpreter.execute(&program)?;
 
     // Display results
@@ -216,7 +221,7 @@ fn inspect_tokens(path: &str) -> Result<(), String> {
 
 //for the command line
 fn print_usage() {
-    println!("Ruffian Programming Language v0.0.4");
+    println!( "Ruffian Programming Language v{}",env!("CARGO_PKG_VERSION"));
     println!();
     println!("USAGE:");
     println!("    ruffian <filename.rf>");
@@ -224,11 +229,29 @@ fn print_usage() {
     println!("    ruffian --tokens <filename.rf>");
     println!("    ruffian --version");
     println!("    ruffian --help");
+    println!("    ruffian --check <filename.rf>");
+}
+
+// Perform semantic analysis without execution
+fn check_file(filename: &str) -> Result<(), String> {
+    let source = fs::read_to_string(filename)
+        .map_err(|error| format!("Cannot read '{}': {}", filename, error))?;
+
+    // Frontend
+    let program = frontend::parse(&source)?;
+
+    // Semantic analysis
+    let mut analyzer = SemanticAnalyzer::new();
+    analyzer.analyze(&program)?;
+
+    println!("Semantic analysis passed: {filename}");
+
+    Ok(())
 }
 fn main() {
     //collect the arguments from the command line
     let args: Vec<String> = env::args().collect();
-
+    
     let result = match args.as_slice() {
         // No arguments
         [_] => {
@@ -244,10 +267,11 @@ fn main() {
 
         // Version
         [_, flag] if flag == "--version" || flag == "-V" => {
-            println!("Ruffian v0.0.4");
+            println!("Ruffian v{}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
-
+        // Semantic analysis
+        [_, flag, path] if flag == "--check" => check_file(path),
         // Inspect AST
         [_, flag, path] if flag == "--ast" => inspect_ast(path),
 
