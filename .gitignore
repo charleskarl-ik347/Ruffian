@@ -29,3 +29,11 @@ __pycache__/
 
 # Java (future interoperability)
 *.class
+
+# Ruffian generated artifacts
+/examples/*.ll
+/examples/modulo
+/examples/native_test
+
+# Future build directory
+/build/

@@ -16,7 +16,7 @@ impl SemanticAnalyzer {
         match expr {
             // if number then ok
             Expr::Number(_) => Ok(()),
-            // find the identifier. check the errors. 
+            // find the identifier. check the errors.
             Expr::Identifier(name) => {
                 if self.symbols.contains(name) {
                     Ok(())
@@ -25,9 +25,7 @@ impl SemanticAnalyzer {
                 }
             }
             // if negate then analyze the operand
-            Expr::Negate(operand) => {
-                self.analyze_expr(operand)
-            }
+            Expr::Negate(operand) => self.analyze_expr(operand),
             // if binary then analyze both left and right operands
             Expr::Binary { left, right, .. } => {
                 self.analyze_expr(left)?;
@@ -38,7 +36,7 @@ impl SemanticAnalyzer {
 
     pub fn analyze(&mut self, program: &Program) -> Result<(), String> {
         self.symbols.clear();
-        // find the statements. if matches then insert. 
+        // find the statements. if matches then insert.
         for statement in &program.statements {
             match statement {
                 Statement::Let { name, value } => {

@@ -1,188 +1,20 @@
-use std::collections::HashMap;
+use semantic::SemanticAnalyzer;
 use std::env;
 use std::fs;
-use semantic::SemanticAnalyzer;
 mod ast;
+mod codegen;
 mod frontend;
 mod interpreter;
 mod lexer;
 mod parser;
 mod semantic;
-type Variables = HashMap<String, f64>;
-// make the definitions for the errors
-struct RuffianError {
-    line: usize,
-    column: usize,
-    code: &'static str,
-    message: String,
-    source_line: String,
-    span_length: usize,
-    hint: &'static str,
-}
-fn evaluate(expression: &str, variables: &Variables) -> Result<f64, String> {
-    //here trim the expression
-    let expression = expression.trim();
-    //the addition, invented
-    if let Some((left, right)) = expression.split_once('+') {
-        return Ok(evaluate(left, variables)? + evaluate(right, variables)?);
-    }
-    //return the number if it is a number
-    if let Ok(number) = expression.parse::<f64>() {
-        return Ok(number);
-    }
-    variables
-        .get(expression)
-        .copied()
-        .ok_or_else(|| format!("Unknown expression: {expression}"))
-}
-//interpret the source code
-fn interpret(source: &str) -> Result<(), RuffianError> {
-    let mut variables = Variables::new();
-
-    for (index, line) in source.lines().enumerate() {
-        let line_number = index + 1;
-        // Remove comments.
-        let line = line.split("//").next().unwrap().trim();
-        // Ignore empty lines.
-        if line.is_empty() {
-            continue;
-        }
-        // Require a semicolon.
-        let Some(statement) = line.strip_suffix(';') else {
-            return Err(RuffianError {
-                line: line_number,
-                column: line.len() + 1,
-                code: "R0101",
-                message: "Missing semicolon `;`".to_string(),
-                source_line: line.to_string(),
-                span_length: 1,
-                hint: "Add `;` at the end of this statement.",
-            });
-        };
-        let statement = statement.trim();
-        // Variable declaration.
-        if let Some(rest) = statement.strip_prefix("let ") {
-            let Some((name, expression)) = rest.split_once('=') else {
-                return Err(RuffianError {
-                    line: line_number,
-                    column: line.len() + 1,
-                    code: "R0102",
-                    message: "Invalid variable declaration".to_string(),
-                    source_line: line.to_string(),
-                    span_length: 1,
-                    hint: "Use the format `let name = value;`",
-                });
-            };
-
-            let name = name.trim();
-            let value = evaluate(expression, &variables).map_err(|message| {
-                make_error(
-                    line_number,
-                    line,
-                    "R0001",
-                    message,
-                    "Check that the variable was declared before use.",
-                )
-            })?;
-
-            variables.insert(name.to_string(), value);
-        }
-        // Print expression.
-        else if let Some(rest) = statement.strip_prefix("shout(") {
-            let Some(expression) = rest.strip_suffix(')') else {
-                return Err(RuffianError {
-                    line: line_number,
-                    column: line.len() + 1,
-                    code: "R0103",
-                    message: "Missing closing parenthesis".to_string(),
-                    source_line: line.to_string(),
-                    span_length: 1,
-                    hint: "Add a closing parenthesis `)`",
-                });
-            };
-
-            let value = evaluate(expression, &variables).map_err(|message| {
-                make_error(
-                    line_number,
-                    line,
-                    "R0001",
-                    message,
-                    "Check that the variable was declared before use.",
-                )
-            })?;
-            println!("{value}");
-        } else {
-            return Err(make_error(
-                line_number,
-                line,
-                "R0104",
-                format!("Unknown statement: {statement}"),
-                "Use a supported statement such as `let` or `shout`.",
-            ));
-        }
-    }
-    Ok(())
-}
-
-//small helper.
-fn make_error(
-    line: usize,
-    source_line: &str,
-    code: &'static str,
-    message: String,
-    hint: &'static str,
-) -> RuffianError {
-    RuffianError {
-        line,
-        column: 1,
-        code,
-        message,
-        source_line: source_line.to_string(),
-        span_length: 1,
-        hint,
-    }
-}
-
-//added a report error message like the rust complier.
-fn report_error(
-    filename: &str,
-    line_number: usize,
-    column: usize,
-    code: &str,
-    message: &str,
-    source_line: &str,
-    span_length: usize,
-    hint: &str,
-) {
-    eprintln!("error[{code}]: Uwah~! {message}");
-    eprintln!("  --> {filename}:{line_number}:{column}");
-    eprintln!("   |");
-    eprintln!("{line_number:>3} | {source_line}");
-
-    let padding = " ".repeat(column.saturating_sub(1));
-    let underline = "^".repeat(span_length.max(1));
-
-    eprintln!("    | {padding}{underline}");
-    eprintln!("    |");
-    eprintln!("    = hint: {hint}");
-}
 //put the read file out of the main function
 fn run_file(filename: &str) -> Result<(), String> {
-    let source = fs::read_to_string(filename)
-        .map_err(|error| format!("Cannot read '{}': {}", filename, error))?;
+    let program = load_program(filename)?;
 
-    // Frontend
-    let program = frontend::parse(&source)?;
-
-    // Semantic analysis 
-    let mut analyzer = SemanticAnalyzer::new();
-    analyzer.analyze(&program)?;
-
-    // Interpreter
     let mut interpreter = interpreter::Interpreter::new();
     let outputs = interpreter.execute(&program)?;
 
-    // Display results
     for value in outputs {
         println!("{value}");
     }
@@ -221,7 +53,10 @@ fn inspect_tokens(path: &str) -> Result<(), String> {
 
 //for the command line
 fn print_usage() {
-    println!( "Ruffian Programming Language v{}",env!("CARGO_PKG_VERSION"));
+    println!(
+        "Ruffian Programming Language v{}",
+        env!("CARGO_PKG_VERSION")
+    );
     println!();
     println!("USAGE:");
     println!("    ruffian <filename.rf>");
@@ -230,28 +65,93 @@ fn print_usage() {
     println!("    ruffian --version");
     println!("    ruffian --help");
     println!("    ruffian --check <filename.rf>");
+    println!("    ruffian --llvm-test");
+    println!("    ruffian --emit-ir <filename.rf>");
+    println!("    ruffian --build <filename.rf>");
 }
 
 // Perform semantic analysis without execution
 fn check_file(filename: &str) -> Result<(), String> {
+    load_program(filename)?;
+
+    println!("Semantic analysis passed: {filename}");
+
+    Ok(())
+}
+fn emit_ir(filename: &str) -> Result<(), String> {
+    let program = load_program(filename)?;
+
+    let context = inkwell::context::Context::create();
+
+    let mut generator = codegen::llvm::CodeGenerator::new(&context, filename);
+
+    generator.generate_program(&program)?;
+
+    let output_path = std::path::Path::new(filename).with_extension("ll");
+
+    generator.write_ir(&output_path)?;
+
+    println!("{}", generator.get_ir());
+    println!("LLVM IR generated: {}", output_path.display());
+
+    Ok(())
+}
+
+fn build_file(filename: &str) -> Result<(), String> {
+    use inkwell::context::Context;
+    use std::path::Path;
+
+    // Validate source extension
+    let source_path = Path::new(filename);
+
+    if source_path.extension().and_then(|s| s.to_str()) != Some("rf") {
+        return Err("Expected a .rf source file".to_string());
+    }
+
+    // Shared frontend and semantic analysis
+    let program = load_program(filename)?;
+
+    // Initialize LLVM
+    let context = Context::create();
+
+    let mut generator = codegen::llvm::CodeGenerator::new(&context, filename);
+
+    // Generate and verify LLVM IR
+    generator.generate_program(&program)?;
+
+    // Define output paths
+    let ir_path = source_path.with_extension("ll");
+    let output_path = source_path.with_extension("");
+
+    // Export LLVM IR
+    generator.write_ir(&ir_path)?;
+
+    println!("LLVM IR: {}", ir_path.display());
+
+    // Compile native executable
+    codegen::native::compile_native(&ir_path, &output_path)?;
+
+    println!("Executable: {}", output_path.display());
+
+    Ok(())
+}
+fn load_program(filename: &str) -> Result<ast::Program, String> {
     let source = fs::read_to_string(filename)
         .map_err(|error| format!("Cannot read '{}': {}", filename, error))?;
 
-    // Frontend
+    // Lexical and syntactic analysis
     let program = frontend::parse(&source)?;
 
     // Semantic analysis
     let mut analyzer = SemanticAnalyzer::new();
     analyzer.analyze(&program)?;
 
-    println!("Semantic analysis passed: {filename}");
-
-    Ok(())
+    Ok(program)
 }
 fn main() {
     //collect the arguments from the command line
     let args: Vec<String> = env::args().collect();
-    
+
     let result = match args.as_slice() {
         // No arguments
         [_] => {
@@ -280,7 +180,10 @@ fn main() {
 
         // Execute source file
         [_, path] if !path.starts_with('-') => run_file(path),
-
+        //LLVM codegen test
+        [_, flag] if flag == "--llvm-test" => codegen::llvm::experiment(),
+        [_, flag, path] if flag == "--emit-ir" => emit_ir(path),
+        [_, flag, path] if flag == "--build" => build_file(path),
         // Invalid arguments
         _ => {
             print_usage();
