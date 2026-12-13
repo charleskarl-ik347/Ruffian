@@ -34,8 +34,11 @@ impl<'ctx> CodeGenerator<'ctx> {
     fn generate_expr(&self, expr: &Expr) -> Result<FloatValue<'ctx>, String> {
         match expr {
             // Numerical constants
-            Expr::Number(value) => Ok(self.context.f64_type().const_float(*value)),
+            Expr::Number(value) => {
+                let number = value.as_f64()?;
 
+                Ok(self.context.f64_type().const_float(number))
+            }
             // Variable lookup
             Expr::Identifier(name) => self
                 .variables

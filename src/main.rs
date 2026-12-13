@@ -6,8 +6,13 @@ mod codegen;
 mod frontend;
 mod interpreter;
 mod lexer;
+mod literal;
 mod parser;
 mod semantic;
+mod symbol;
+mod type_inference;
+mod type_rules;
+mod types;
 //put the read file out of the main function
 fn run_file(filename: &str) -> Result<(), String> {
     let program = load_program(filename)?;

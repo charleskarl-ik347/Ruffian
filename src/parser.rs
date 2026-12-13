@@ -225,6 +225,15 @@ impl Parser {
 mod tests {
     use super::*;
     use crate::lexer::tokenize;
+    use crate::literal::NumericLiteral;
+
+    fn int(value: &str) -> Expr {
+        Expr::Number(NumericLiteral::Integer(value.into()))
+    }
+
+    fn float(value: &str) -> Expr {
+        Expr::Number(NumericLiteral::Float(value.into()))
+    }
 
     //remove redundancy
     fn parse_expr(source: &str) -> Expr {
@@ -365,7 +374,7 @@ mod tests {
     // PAR-010
     #[test]
     fn test_number_expression() {
-        assert_eq!(parse_expr("42.0"), Expr::Number(42.0));
+        assert_eq!(parse_expr("42.0"), float("42.0"));
     }
 
     // PAR-011
@@ -377,13 +386,13 @@ mod tests {
     // PAR-012
     #[test]
     fn test_parenthesized_number() {
-        assert_eq!(parse_expr("(42.0)"), Expr::Number(42.0));
+        assert_eq!(parse_expr("(42.0)"), float("42.0"));
     }
 
     // PAR-013
     #[test]
     fn test_unary_negation() {
-        assert_eq!(parse_expr("-5"), Expr::Negate(Box::new(Expr::Number(5.0))));
+        assert_eq!(parse_expr("-5"), Expr::Negate(Box::new(int("5"))));
     }
 
     // PAR-014
@@ -391,7 +400,7 @@ mod tests {
     fn test_double_negation() {
         assert_eq!(
             parse_expr("--5"),
-            Expr::Negate(Box::new(Expr::Negate(Box::new(Expr::Number(5.0)))))
+            Expr::Negate(Box::new(Expr::Negate(Box::new(int("5")))))
         );
     }
     // PAR-015
@@ -399,7 +408,7 @@ mod tests {
     fn test_addition() {
         assert_eq!(
             parse_expr("2 + 3"),
-            binary(Expr::Number(2.0), BinaryOp::Add, Expr::Number(3.0))
+            binary(int("2"), BinaryOp::Add, int("3"))
         );
     }
 
@@ -408,7 +417,7 @@ mod tests {
     fn test_subtraction() {
         assert_eq!(
             parse_expr("7 - 3"),
-            binary(Expr::Number(7.0), BinaryOp::Subtract, Expr::Number(3.0))
+            binary(int("7"), BinaryOp::Subtract, int("3"))
         );
     }
 
@@ -417,7 +426,7 @@ mod tests {
     fn test_multiplication() {
         assert_eq!(
             parse_expr("2 * 3"),
-            binary(Expr::Number(2.0), BinaryOp::Multiply, Expr::Number(3.0))
+            binary(int("2"), BinaryOp::Multiply, int("3"))
         );
     }
 
@@ -426,7 +435,7 @@ mod tests {
     fn test_division() {
         assert_eq!(
             parse_expr("8 / 2"),
-            binary(Expr::Number(8.0), BinaryOp::Divide, Expr::Number(2.0))
+            binary(int("8"), BinaryOp::Divide, int("2"))
         );
     }
     // PAR-019
@@ -435,9 +444,9 @@ mod tests {
         assert_eq!(
             parse_expr("2 + 3 * 4"),
             binary(
-                Expr::Number(2.0),
+                int("2"),
                 BinaryOp::Add,
-                binary(Expr::Number(3.0), BinaryOp::Multiply, Expr::Number(4.0))
+                binary(int("3"), BinaryOp::Multiply, int("4"))
             )
         );
     }
@@ -448,9 +457,9 @@ mod tests {
         assert_eq!(
             parse_expr("(2 + 3) * 4"),
             binary(
-                binary(Expr::Number(2.0), BinaryOp::Add, Expr::Number(3.0)),
+                binary(int("2"), BinaryOp::Add, int("3")),
                 BinaryOp::Multiply,
-                Expr::Number(4.0)
+                int("4")
             )
         );
     }
@@ -461,9 +470,9 @@ mod tests {
         assert_eq!(
             parse_expr("10 - 3 - 2"),
             binary(
-                binary(Expr::Number(10.0), BinaryOp::Subtract, Expr::Number(3.0)),
+                binary(int("10"), BinaryOp::Subtract, int("3")),
                 BinaryOp::Subtract,
-                Expr::Number(2.0)
+                int("2")
             )
         );
     }
@@ -474,9 +483,9 @@ mod tests {
         assert_eq!(
             parse_expr("12 / 3 / 2"),
             binary(
-                binary(Expr::Number(12.0), BinaryOp::Divide, Expr::Number(3.0)),
+                binary(int("12"), BinaryOp::Divide, int("3")),
                 BinaryOp::Divide,
-                Expr::Number(2.0)
+                int("2")
             )
         );
     }
@@ -487,9 +496,9 @@ mod tests {
         assert_eq!(
             parse_expr("-2 * 3"),
             binary(
-                Expr::Negate(Box::new(Expr::Number(2.0))),
+                Expr::Negate(Box::new(int("2"))),
                 BinaryOp::Multiply,
-                Expr::Number(3.0)
+                int("3")
             )
         );
     }
@@ -536,7 +545,7 @@ mod tests {
             program.statements,
             vec![Statement::Let {
                 name: "x".to_string(),
-                value: Expr::Number(5.0),
+                value: int("5"),
             }]
         );
     }
@@ -550,7 +559,7 @@ mod tests {
             program.statements,
             vec![Statement::Let {
                 name: "x".to_string(),
-                value: binary(Expr::Number(2.0), BinaryOp::Add, Expr::Number(3.0)),
+                value: binary(int("2"), BinaryOp::Add, int("3")),
             }]
         );
     }
@@ -560,10 +569,7 @@ mod tests {
     fn test_shout_number() {
         let program = parse_source("shout(42);");
 
-        assert_eq!(
-            program.statements,
-            vec![Statement::Shout(Expr::Number(42.0))]
-        );
+        assert_eq!(program.statements, vec![Statement::Shout(int("42"))]);
     }
 
     // PAR-031
@@ -585,9 +591,9 @@ mod tests {
         assert_eq!(
             program.statements,
             vec![Statement::Shout(binary(
-                Expr::Number(2.0),
+                int("2"),
                 BinaryOp::Multiply,
-                Expr::Number(3.0)
+                int("3")
             ))]
         );
     }
@@ -659,11 +665,11 @@ mod tests {
             vec![
                 Statement::Let {
                     name: "x".to_string(),
-                    value: Expr::Number(2.0),
+                    value: int("2"),
                 },
                 Statement::Let {
                     name: "y".to_string(),
-                    value: Expr::Number(3.0),
+                    value: int("3"),
                 },
                 Statement::Shout(binary(
                     Expr::Identifier("x".to_string()),
@@ -679,12 +685,12 @@ mod tests {
     fn test_multiline_program() {
         let source = r#"
             // Kinetic energy calculation
-    
+
             let mass = 2.0;
             let velocity = 3.0;
-    
+
             let energy = 0.5 * mass * velocity * velocity;
-    
+
             shout(energy);
         "#;
 
@@ -772,7 +778,23 @@ mod tests {
     fn test_modulo() {
         assert_eq!(
             parse_expr("10 % 3"),
-            binary(Expr::Number(10.0), BinaryOp::Modulo, Expr::Number(3.0))
+            binary(int("10"), BinaryOp::Modulo, int("3"))
+        );
+    }
+    // PAR-052
+    #[test]
+    fn test_integer_float_distinction() {
+        assert_eq!(parse_expr("42"), int("42"));
+        assert_eq!(parse_expr("42.0"), float("42.0"));
+        assert_ne!(parse_expr("42"), parse_expr("42.0"));
+    }
+
+    // PAR-053
+    #[test]
+    fn test_large_integer_preservation() {
+        assert_eq!(
+            parse_expr("18446744073709551615"),
+            int("18446744073709551615")
         );
     }
 }

@@ -1,3 +1,5 @@
+use crate::literal::NumericLiteral;
+
 #[derive(Debug, Clone, PartialEq)]
 //set operations enum
 pub enum BinaryOp {
@@ -11,7 +13,7 @@ pub enum BinaryOp {
 #[derive(Debug, Clone, PartialEq)]
 //set expression enum
 pub enum Expr {
-    Number(f64),
+    Number(NumericLiteral),
     Identifier(String),
 
     Negate(Box<Expr>),
@@ -41,6 +43,15 @@ pub struct Program {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::literal::NumericLiteral;
+    //added helper functions
+    fn int(value: &str) -> Expr {
+        Expr::Number(NumericLiteral::Integer(value.into()))
+    }
+
+    fn float(value: &str) -> Expr {
+        Expr::Number(NumericLiteral::Float(value.into()))
+    }
 
     // ==========================================
     // BASIC EXPRESSIONS
@@ -49,9 +60,9 @@ mod tests {
     // AST-001
     #[test]
     fn test_number_expression() {
-        let expr = Expr::Number(42.0);
+        let expr = float("42.0");
 
-        assert_eq!(expr, Expr::Number(42.0));
+        assert_eq!(expr, float("42.0"));
     }
 
     // AST-002
@@ -70,16 +81,16 @@ mod tests {
     #[test]
     fn test_addition_expression() {
         let expr = Expr::Binary {
-            left: Box::new(Expr::Number(2.0)),
+            left: Box::new(float("2.0")),
             op: BinaryOp::Add,
-            right: Box::new(Expr::Number(3.0)),
+            right: Box::new(float("3.0")),
         };
 
         match expr {
             Expr::Binary { left, op, right } => {
-                assert_eq!(*left, Expr::Number(2.0));
+                assert_eq!(*left, float("2.0"));
                 assert_eq!(op, BinaryOp::Add);
-                assert_eq!(*right, Expr::Number(3.0));
+                assert_eq!(*right, float("3.0"));
             }
             _ => panic!("Expected addition expression"),
         }
@@ -89,16 +100,16 @@ mod tests {
     #[test]
     fn test_subtraction_expression() {
         let expr = Expr::Binary {
-            left: Box::new(Expr::Number(8.0)),
+            left: Box::new(float("8.0")),
             op: BinaryOp::Subtract,
-            right: Box::new(Expr::Number(3.0)),
+            right: Box::new(float("3.0")),
         };
 
         match expr {
             Expr::Binary { left, op, right } => {
-                assert_eq!(*left, Expr::Number(8.0));
+                assert_eq!(*left, float("8.0"));
                 assert_eq!(op, BinaryOp::Subtract);
-                assert_eq!(*right, Expr::Number(3.0));
+                assert_eq!(*right, float("3.0"));
             }
             _ => panic!("Expected subtraction expression"),
         }
@@ -108,16 +119,16 @@ mod tests {
     #[test]
     fn test_multiplication_expression() {
         let expr = Expr::Binary {
-            left: Box::new(Expr::Number(4.0)),
+            left: Box::new(float("4.0")),
             op: BinaryOp::Multiply,
-            right: Box::new(Expr::Number(5.0)),
+            right: Box::new(float("5.0")),
         };
 
         match expr {
             Expr::Binary { left, op, right } => {
-                assert_eq!(*left, Expr::Number(4.0));
+                assert_eq!(*left, float("4.0"));
                 assert_eq!(op, BinaryOp::Multiply);
-                assert_eq!(*right, Expr::Number(5.0));
+                assert_eq!(*right, float("5.0"));
             }
             _ => panic!("Expected multiplication expression"),
         }
@@ -127,16 +138,16 @@ mod tests {
     #[test]
     fn test_division_expression() {
         let expr = Expr::Binary {
-            left: Box::new(Expr::Number(10.0)),
+            left: Box::new(float("10.0")),
             op: BinaryOp::Divide,
-            right: Box::new(Expr::Number(2.0)),
+            right: Box::new(float("2.0")),
         };
 
         match expr {
             Expr::Binary { left, op, right } => {
-                assert_eq!(*left, Expr::Number(10.0));
+                assert_eq!(*left, float("10.0"));
                 assert_eq!(op, BinaryOp::Divide);
-                assert_eq!(*right, Expr::Number(2.0));
+                assert_eq!(*right, float("2.0"));
             }
             _ => panic!("Expected division expression"),
         }
@@ -145,11 +156,11 @@ mod tests {
     // AST-007
     #[test]
     fn test_unary_negation() {
-        let expr = Expr::Negate(Box::new(Expr::Number(5.0)));
+        let expr = Expr::Negate(Box::new(float("5.0")));
 
         match expr {
             Expr::Negate(inner) => {
-                assert_eq!(*inner, Expr::Number(5.0));
+                assert_eq!(*inner, float("5.0"));
             }
             _ => panic!("Expected negation expression"),
         }
@@ -158,12 +169,12 @@ mod tests {
     // AST-008
     #[test]
     fn test_double_negation() {
-        let expr = Expr::Negate(Box::new(Expr::Negate(Box::new(Expr::Number(5.0)))));
+        let expr = Expr::Negate(Box::new(Expr::Negate(Box::new(float("5.0")))));
 
         match expr {
             Expr::Negate(outer) => match *outer {
                 Expr::Negate(inner) => {
-                    assert_eq!(*inner, Expr::Number(5.0));
+                    assert_eq!(*inner, float("5.0"));
                 }
                 _ => panic!("Expected inner negation"),
             },
@@ -180,22 +191,22 @@ mod tests {
     #[test]
     fn test_nested_binary_expression() {
         let inner = Expr::Binary {
-            left: Box::new(Expr::Number(2.0)),
+            left: Box::new(int("2")),
             op: BinaryOp::Add,
-            right: Box::new(Expr::Number(3.0)),
+            right: Box::new(int("3")),
         };
 
         let expr = Expr::Binary {
             left: Box::new(inner.clone()),
             op: BinaryOp::Add,
-            right: Box::new(Expr::Number(4.0)),
+            right: Box::new(int("4")),
         };
 
         match expr {
             Expr::Binary { left, op, right } => {
                 assert_eq!(*left, inner);
                 assert_eq!(op, BinaryOp::Add);
-                assert_eq!(*right, Expr::Number(4.0));
+                assert_eq!(*right, int("4"));
             }
             _ => panic!("Expected nested binary expression"),
         }
@@ -206,26 +217,26 @@ mod tests {
     #[test]
     fn test_operator_precedence_structure() {
         let expr = Expr::Binary {
-            left: Box::new(Expr::Number(2.0)),
+            left: Box::new(int("2")),
             op: BinaryOp::Add,
             right: Box::new(Expr::Binary {
-                left: Box::new(Expr::Number(3.0)),
+                left: Box::new(int("3")),
                 op: BinaryOp::Multiply,
-                right: Box::new(Expr::Number(4.0)),
+                right: Box::new(int("4")),
             }),
         };
 
         match expr {
             Expr::Binary { left, op, right } => {
-                assert_eq!(*left, Expr::Number(2.0));
+                assert_eq!(*left, int("2"));
                 assert_eq!(op, BinaryOp::Add);
 
                 assert_eq!(
                     *right,
                     Expr::Binary {
-                        left: Box::new(Expr::Number(3.0)),
+                        left: Box::new(int("3")),
                         op: BinaryOp::Multiply,
-                        right: Box::new(Expr::Number(4.0)),
+                        right: Box::new(int("4")),
                     }
                 );
             }
@@ -239,25 +250,25 @@ mod tests {
     fn test_parenthesized_expression_structure() {
         let expr = Expr::Binary {
             left: Box::new(Expr::Binary {
-                left: Box::new(Expr::Number(2.0)),
+                left: Box::new(int("2")),
                 op: BinaryOp::Add,
-                right: Box::new(Expr::Number(3.0)),
+                right: Box::new(int("3")),
             }),
             op: BinaryOp::Multiply,
-            right: Box::new(Expr::Number(4.0)),
+            right: Box::new(int("4")),
         };
 
         match expr {
             Expr::Binary { left, op, right } => {
                 assert_eq!(op, BinaryOp::Multiply);
-                assert_eq!(*right, Expr::Number(4.0));
+                assert_eq!(*right, int("4"));
 
                 assert_eq!(
                     *left,
                     Expr::Binary {
-                        left: Box::new(Expr::Number(2.0)),
+                        left: Box::new(int("2")),
                         op: BinaryOp::Add,
-                        right: Box::new(Expr::Number(3.0)),
+                        right: Box::new(int("3")),
                     }
                 );
             }
@@ -270,9 +281,9 @@ mod tests {
     #[test]
     fn test_negated_binary_expression() {
         let inner = Expr::Binary {
-            left: Box::new(Expr::Number(2.0)),
+            left: Box::new(int("2")),
             op: BinaryOp::Add,
-            right: Box::new(Expr::Number(3.0)),
+            right: Box::new(int("3")),
         };
 
         let expr = Expr::Negate(Box::new(inner.clone()));
@@ -295,13 +306,13 @@ mod tests {
     fn test_variable_declaration() {
         let statement = Statement::Let {
             name: "x".to_string(),
-            value: Expr::Number(42.0),
+            value: int("42"),
         };
 
         match statement {
             Statement::Let { name, value } => {
                 assert_eq!(name, "x");
-                assert_eq!(value, Expr::Number(42.0));
+                assert_eq!(value, int("42"));
             }
             _ => panic!("Expected let statement"),
         }
@@ -311,11 +322,11 @@ mod tests {
     // Represents: shout(42);
     #[test]
     fn test_shout_number() {
-        let statement = Statement::Shout(Expr::Number(42.0));
+        let statement = Statement::Shout(int("42"));
 
         match statement {
             Statement::Shout(expr) => {
-                assert_eq!(expr, Expr::Number(42.0));
+                assert_eq!(expr, int("42"));
             }
             _ => panic!("Expected shout statement"),
         }
@@ -340,9 +351,9 @@ mod tests {
     #[test]
     fn test_shout_binary_expression() {
         let expr = Expr::Binary {
-            left: Box::new(Expr::Number(2.0)),
+            left: Box::new(int("2")),
             op: BinaryOp::Add,
-            right: Box::new(Expr::Number(3.0)),
+            right: Box::new(int("3")),
         };
 
         let statement = Statement::Shout(expr.clone());
@@ -360,12 +371,12 @@ mod tests {
     #[test]
     fn test_declaration_with_nested_expression() {
         let expr = Expr::Binary {
-            left: Box::new(Expr::Number(2.0)),
+            left: Box::new(int("2")),
             op: BinaryOp::Add,
             right: Box::new(Expr::Binary {
-                left: Box::new(Expr::Number(3.0)),
+                left: Box::new(int("3")),
                 op: BinaryOp::Multiply,
-                right: Box::new(Expr::Number(4.0)),
+                right: Box::new(int("4")),
             }),
         };
 
@@ -402,7 +413,7 @@ mod tests {
     fn test_single_statement_program() {
         let statement = Statement::Let {
             name: "x".to_string(),
-            value: Expr::Number(42.0),
+            value: int("42"),
         };
 
         let program = Program {
@@ -422,12 +433,12 @@ mod tests {
     fn test_multiple_statement_program() {
         let first = Statement::Let {
             name: "x".to_string(),
-            value: Expr::Number(10.0),
+            value: int("10"),
         };
 
         let second = Statement::Let {
             name: "y".to_string(),
-            value: Expr::Number(20.0),
+            value: int("20"),
         };
 
         let third = Statement::Shout(Expr::Binary {
@@ -444,5 +455,10 @@ mod tests {
         assert_eq!(program.statements[0], first);
         assert_eq!(program.statements[1], second);
         assert_eq!(program.statements[2], third);
+    }
+    // AST-021
+    #[test]
+    fn test_integer_float_distinction() {
+        assert_ne!(int("42"), float("42.0"));
     }
 }

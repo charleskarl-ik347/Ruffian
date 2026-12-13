@@ -1,8 +1,10 @@
+use crate::literal::NumericLiteral;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum TokenKind {
     Let,
     Identifier(String),
-    Number(f64),
+    Number(NumericLiteral),
     Equal,
     Plus,
     LeftParen,
@@ -85,7 +87,11 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>, String> {
                 while let Some(&c) = chars.peek() {
                     if c.is_ascii_digit() {
                         number.push(c);
-                    } else if c == '.' && !has_dot {
+                    } else if c == '.' {
+                        if has_dot {
+                            return Err(format!("Invalid number at {}:{}", line, start_column));
+                        }
+
                         has_dot = true;
                         number.push(c);
                     } else {
@@ -96,11 +102,13 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>, String> {
                     column += 1;
                 }
 
-                let value = number
-                    .parse::<f64>()
-                    .map_err(|_| format!("Invalid number at {}:{}", line, start_column))?;
+                let literal = if has_dot {
+                    NumericLiteral::Float(number)
+                } else {
+                    NumericLiteral::Integer(number)
+                };
 
-                TokenKind::Number(value)
+                TokenKind::Number(literal)
             }
 
             'a'..='z' | 'A'..='Z' | '_' => {
@@ -144,10 +152,13 @@ pub fn tokenize(source: &str) -> Result<Vec<Token>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn test_token_kind() {
-        let token = TokenKind::Number(2.0);
-        assert_eq!(token, TokenKind::Number(2.0));
+    use crate::literal::NumericLiteral;
+    fn int(value: &str) -> TokenKind {
+        TokenKind::Number(NumericLiteral::Integer(value.into()))
+    }
+
+    fn float(value: &str) -> TokenKind {
+        TokenKind::Number(NumericLiteral::Float(value.into()))
     }
     #[test]
     fn full_program_test() {
@@ -167,9 +178,9 @@ mod tests {
         let tokens = tokenize("10 + 5;").unwrap();
 
         assert_eq!(tokens.len(), 4);
-        assert_eq!(tokens[0].kind, TokenKind::Number(10.0));
+        assert_eq!(tokens[0].kind, int("10"));
         assert_eq!(tokens[1].kind, TokenKind::Plus);
-        assert_eq!(tokens[2].kind, TokenKind::Number(5.0));
+        assert_eq!(tokens[2].kind, int("5"));
         assert_eq!(tokens[3].kind, TokenKind::Semicolon);
     }
 
@@ -199,7 +210,7 @@ mod tests {
     fn test_decimal_number() {
         let tokens = tokenize("3.14").unwrap();
 
-        assert_eq!(tokens[0].kind, TokenKind::Number(3.14));
+        assert_eq!(tokens[0].kind, float("3.14"));
     }
     #[test]
     fn test_shout_keyword() {
@@ -267,11 +278,11 @@ mod tests {
             vec![
                 TokenKind::Shout,
                 TokenKind::LeftParen,
-                TokenKind::Number(2.0),
+                int("2"),
                 TokenKind::Plus,
-                TokenKind::Number(3.0),
+                int("3"),
                 TokenKind::Multiply,
-                TokenKind::Number(4.0),
+                int("4"),
                 TokenKind::RightParen,
                 TokenKind::Semicolon,
             ]
@@ -283,7 +294,7 @@ mod tests {
         let tokens = tokenize("42").unwrap();
 
         assert_eq!(tokens.len(), 1);
-        assert_eq!(tokens[0].kind, TokenKind::Number(42.0));
+        assert_eq!(tokens[0].kind, int("42"));
     }
 
     // LEX-007
@@ -292,7 +303,7 @@ mod tests {
         let tokens = tokenize("3.14159").unwrap();
 
         assert_eq!(tokens.len(), 1);
-        assert_eq!(tokens[0].kind, TokenKind::Number(3.14159));
+        assert_eq!(tokens[0].kind, float("3.14159"));
     }
 
     // LEX-008
@@ -301,8 +312,8 @@ mod tests {
         let tokens = tokenize("0 0.0").unwrap();
 
         assert_eq!(tokens.len(), 2);
-        assert_eq!(tokens[0].kind, TokenKind::Number(0.0));
-        assert_eq!(tokens[1].kind, TokenKind::Number(0.0));
+        assert_eq!(tokens[0].kind, int("0"));
+        assert_eq!(tokens[1].kind, float("0.0"));
     }
 
     // LEX-009
@@ -312,7 +323,7 @@ mod tests {
 
         assert_eq!(tokens.len(), 2);
         assert_eq!(tokens[0].kind, TokenKind::Minus);
-        assert_eq!(tokens[1].kind, TokenKind::Number(42.0));
+        assert_eq!(tokens[1].kind, int("42"));
     }
 
     // LEX-010
@@ -359,7 +370,7 @@ mod tests {
                 TokenKind::Let,
                 TokenKind::Identifier("x".to_string()),
                 TokenKind::Equal,
-                TokenKind::Number(2.0),
+                int("2"),
                 TokenKind::Semicolon,
             ]
         );
@@ -471,7 +482,7 @@ mod tests {
                 TokenKind::Let,
                 TokenKind::Identifier("x".to_string()),
                 TokenKind::Equal,
-                TokenKind::Number(2.0),
+                int("2"),
                 TokenKind::Semicolon,
             ]
         );
@@ -489,11 +500,11 @@ mod tests {
             vec![
                 TokenKind::Shout,
                 TokenKind::LeftParen,
-                TokenKind::Number(8.0),
+                int("8"),
                 TokenKind::Divide,
-                TokenKind::Number(2.0),
+                int("2"),
                 TokenKind::Minus,
-                TokenKind::Number(1.0),
+                int("1"),
                 TokenKind::RightParen,
                 TokenKind::Semicolon,
             ]
@@ -519,12 +530,12 @@ mod tests {
                 TokenKind::Let,
                 TokenKind::Identifier("x".to_string()),
                 TokenKind::Equal,
-                TokenKind::Number(2.0),
+                int("2"),
                 TokenKind::Semicolon,
                 TokenKind::Let,
                 TokenKind::Identifier("y".to_string()),
                 TokenKind::Equal,
-                TokenKind::Number(3.0),
+                int("3"),
                 TokenKind::Semicolon,
                 TokenKind::Shout,
                 TokenKind::LeftParen,
@@ -557,12 +568,12 @@ mod tests {
                 TokenKind::Let,
                 TokenKind::Identifier("x".to_string()),
                 TokenKind::Equal,
-                TokenKind::Number(2.0),
+                float("2.0"),
                 TokenKind::Semicolon,
                 TokenKind::Let,
                 TokenKind::Identifier("y".to_string()),
                 TokenKind::Equal,
-                TokenKind::Number(3.0),
+                float("3.0"),
                 TokenKind::Semicolon,
                 TokenKind::Shout,
                 TokenKind::LeftParen,
@@ -595,5 +606,47 @@ mod tests {
         assert_eq!(tokens[5].column, 1);
         assert_eq!(tokens[10].column, 1);
         assert_eq!(tokens[17].column, 1);
+    }
+
+    // LEX-028
+    #[test]
+    fn test_integer_float_distinction() {
+        let tokens = tokenize("42 42.0").unwrap();
+
+        assert_eq!(tokens.len(), 2);
+        assert_eq!(tokens[0].kind, int("42"));
+        assert_eq!(tokens[1].kind, float("42.0"));
+    }
+
+    // LEX-029
+    #[test]
+    fn test_large_integer_preservation() {
+        let tokens = tokenize("18446744073709551615").unwrap();
+
+        assert_eq!(tokens[0].kind, int("18446744073709551615"));
+    }
+
+    // LEX-030
+    #[test]
+    fn test_decimal_precision_preservation() {
+        let tokens = tokenize("3.141592653589793238462643").unwrap();
+
+        assert_eq!(tokens[0].kind, float("3.141592653589793238462643"));
+    }
+
+    // LEX-031
+    #[test]
+    fn test_multiple_decimal_points() {
+        assert!(tokenize("3.14.15").is_err());
+    }
+
+    // LEX-032
+    #[test]
+    fn test_negative_integer_literal() {
+        let tokens = tokenize("-42").unwrap();
+
+        assert_eq!(tokens.len(), 2);
+        assert_eq!(tokens[0].kind, TokenKind::Minus);
+        assert_eq!(tokens[1].kind, int("42"));
     }
 }

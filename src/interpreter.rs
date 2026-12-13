@@ -15,7 +15,7 @@ impl Interpreter {
     // making the function to evaluate
     fn evaluate(&self, expr: &Expr) -> Result<f64, String> {
         match expr {
-            Expr::Number(value) => Ok(*value),
+            Expr::Number(value) => value.as_f64(),
             // find the identifier
             Expr::Identifier(name) => self
                 .variables
